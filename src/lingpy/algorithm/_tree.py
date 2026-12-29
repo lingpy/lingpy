@@ -14,16 +14,25 @@ class _TreeDist(object):
     RBRA = re.compile(r"\)")
 
     @staticmethod
+    def _clean_name(name):
+        """
+        Unquote a name, so that a taxon has the same name in any position.
+        """
+        name = name.strip()
+        if len(name) > 1 and name[0] == name[-1] == "'":
+            name = name[1:-1].replace("''", "'")
+        return name.replace(" ", "_")
+
+    @staticmethod
     def grf(treeA, treeB, distance='grf'):
         """
         Computes the generalized Robinson-Foulds distance between two trees.
         """
 
-        # prepare the trees [probably not necessary @lingulist]
-        for tree in [treeA, treeB]:
-            for old, new in [(";", ""), ("/", "-"), ("\n", "")]:
-                tree = tree.replace(old, new)
-        treeA = treeA.replace(" ", "_")
+        # prepare the trees, a remaining semicolon would end up in the last taxon name
+        for old, new in [(";", ""), ("\n", "")]:
+            treeA = treeA.replace(old, new)
+            treeB = treeB.replace(old, new)
 
         # get lingpy-trees from treeA and treeB
         ntreeAtree = Tree(treeA + ';')
@@ -89,11 +98,11 @@ class _TreeDist(object):
             if elem.find("(") > -1:
                 for k in [m.start() for m in re.finditer(_TreeDist.LBRA, elem)]:
                     ind_list.append(i)
-                lang = elem.strip("(")
+                lang = elem.strip().strip("(")
                 lang = lang.split(":")[0]
                 lang = lang.replace("(", "-")
                 lang = lang.replace(")", "-")
-                lang = lang.replace(" ", "_").replace("'", "")
+                lang = _TreeDist._clean_name(lang)
                 if lang in hash_lang:
                     temp_stack.append(hash_lang[lang])
                 else:
@@ -102,8 +111,8 @@ class _TreeDist(object):
                     hash_lang[lang] = lang
                     temp_stack.append(hash_lang[lang])
             elif elem.find(")") > -1:
-                lang = elem.replace(")", "")
-                lang = lang.split(":")[0].strip()
+                lang = elem.split(")")[0]
+                lang = _TreeDist._clean_name(lang.split(":")[0])
                 if lang in hash_lang:
                     temp_stack.append(hash_lang[lang])
                 else:
@@ -116,7 +125,7 @@ class _TreeDist(object):
                     p1 = partition
                     partition_list.append(p1)
             else:
-                lang = elem.split(":")[0]
+                lang = _TreeDist._clean_name(elem.split(":")[0])
                 if lang in hash_lang:
                     temp_stack.append(hash_lang[lang])
                 else:
