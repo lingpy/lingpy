@@ -45,6 +45,43 @@ def test_get_distance():
     assert tree_a.get_distance(tree_b, 'grf') == 1.0
 
 
+@pytest.mark.parametrize('name', ['a', 'Old_Norse', 'Old Norse'])
+@pytest.mark.parametrize('distance', ['grf', 'rf', 'symmetric'])
+def test_get_distance_order_of_taxa(name, distance):
+    """the distance must not depend on the order in which the taxa are written"""
+    trees = [Tree(t.format(name)) for t in [
+        "(('{0}',b),(c,d),e);",
+        "((b,'{0}'),e,(d,c));",
+        "(e,(c,d),(b,'{0}'));",
+    ]]
+    other = Tree("((('{0}',b),c),d,e);".format(name))
+    expected = {'grf': 0.5, 'rf': 0.5, 'symmetric': 2}[distance]
+    for tree_a in trees:
+        for tree_b in trees:
+            assert tree_a.get_distance(tree_b, distance) == 0
+        assert tree_a.get_distance(other, distance) == expected
+        assert other.get_distance(tree_a, distance) == expected
+
+
+@pytest.mark.parametrize('distance', ['grf', 'rf'])
+def test_get_distance_node_names(distance):
+    """names and support values of inner nodes are not part of the taxon names"""
+    tree_a = Tree("((a,b)X,(c,d)0.9,e);")
+    tree_b = Tree("((b,a)X,e,(d,c)0.9);")
+    assert tree_a.get_distance(tree_b, distance) == 0
+
+
+@pytest.mark.parametrize('name_a,name_b', [("Maa", "Ma'a"), ("a/x", "a-x")])
+@pytest.mark.parametrize('distance', ['grf', 'rf'])
+def test_get_distance_similar_names(name_a, name_b, distance):
+    """different names must stay different"""
+    newick = "((p,{0}),(q,{1}),c);"
+    tree_a = Tree(newick.format(name_a, name_b))
+    tree_b = Tree(newick.format(name_b, name_a))
+    assert tree_a.get_distance(tree_a, distance) == 0
+    assert tree_a.get_distance(tree_b, distance) == 1
+
+
 def test_get_distance_unknown():
     """test failure with unknown distance"""
     with pytest.raises(ValueError):
